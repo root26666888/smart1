@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>智泊导行停车管理系统</title>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box;font-family:"微软雅黑",sans-serif;}
+        body{background:#f0f7ff;padding:12px;min-height:100vh;}
+        .container{width:100%;max-width:1200px;margin:0 auto;}
+        h1{text-align:center;color:#165DFF;margin:15px 0;font-size:22px;letter-spacing:2px;}
+
+        /* 顶部滚动播报栏 */
+        .scroll-bar{
+            background:#165DFF;color:#fff;padding:12px;border-radius:8px;
+            overflow:hidden;margin-bottom:12px;
+        }
+        .warn-scroll-bar{
+            background:#4080FF;color:#fff;padding:10px;border-radius:8px;
+            overflow:hidden;margin-bottom:25px;
+        }
+        .scroll-content{
+            display:flex;gap:60px;white-space:nowrap;
+            animation:roll 25s linear infinite;
+            font-size:13px;
+        }
+        .warn-scroll-content{
+            display:flex;gap:50px;white-space:nowrap;
+            animation:roll 18s linear infinite;
+            font-size:13px;
+        }
+        @keyframes roll{
+            0%{transform:translateX(100%);}
+            100%{transform:translateX(-100%);}
+        }
+
+        /* 首页按钮 */
+        .home-menu{
+            display:flex;flex-direction:column;align-items:center;
+            gap:16px;margin-bottom:30px;
+        }
+        .menu-btn{
+            width:85%;height:70px;border:none;border-radius:12px;
+            font-size:17px;color:#fff;cursor:pointer;
+            box-shadow:0 4px 12px #c9e0ff;transition:0.2s;
+        }
+        .menu-btn:active{transform:scale(0.97);}
+        .choose-spot{background:#165DFF;}
+        .find-car{background:#36CFC9;}
+        .warn-info{background:#7CB305;}
+
+        /* 页面容器 */
+        .page{
+            display:none;background:#ffffff;padding:20px;border-radius:10px;
+            box-shadow:0 2px 12px #e0edff;width:100%;
+        }
+        .active-page{display:block;}
+        .back-btn{
+            padding:6px 15px;background:#86909C;color:#fff;border:none;
+            border-radius:5px;cursor:pointer;margin-bottom:15px;font-size:14px;
+        }
+        h3{color:#165DFF;margin-bottom:15px;font-size:18px;text-align:center;}
+
+        /* 车库可视化布局 道路居中，车位分列两侧 */
+        .garage-view{
+            position:relative;
+            width:100%;
+            max-width:680px;
+            height:420px;
+            margin:0 auto 20px;
+            background:#f5f9ff;
+            border:2px solid #b3d4ff;
+            border-radius:12px;
+            overflow:hidden;
+        }
+        /* 中心主通道 */
+        .main-road{
+            position:absolute;
+            background:#e6f0ff;
+            border:1px dashed #86b7ff;
+        }
+        .road-vertical{
+            width:70px;
+            height:100%;
+            left:50%;
+            transform:translateX(-50%);
+        }
+        /* 出入口标识 */
+        .gate{
+            position:absolute;
+            padding:6px 14px;
+            border-radius:6px;
+            font-size:14px;
+            font-weight:bold;
+            color:#fff;
+            z-index:5;
+        }
+        .in-gate{
+            top:10px;
+            left:50%;
+            transform:translateX(-50%);
+            background:#165DFF;
+        }
+        .out-gate{
+            bottom:10px;
+            left:50%;
+            transform:translateX(-50%);
+            background:#ff6b6b;
+        }
+        /* 车位分组 左右两侧排布，加大间距，布局更舒展 */
+        .park-group{
+            position:absolute;
+            display:flex;
+            flex-direction:column;
+            gap:18px;
+        }
+        .park-left{
+            left:20px;
+            top:35px;
+        }
+        .park-right{
+            right:20px;
+            top:35px;
+        }
+        /* 车位样式优化 */
+        .park-slot{
+            width:65px;
+            height:40px;
+            border-radius:6px;
+            display:flex;
+            align-items:center;
+            justify-content:center;
+            font-size:13px;
+            font-weight:bold;
+            cursor:pointer;
+            box-shadow:2px 2px 5px #d0e2ff;
+            border:1px solid #a0c8ff;
+            transition:all 0.2s;
+        }
+        .vacant{
+            background:#e8f3ff;
+            color:#165DFF;
+        }
+        .used{
+            background:#ffd6d6;
+            color:#e53e3e;
+            cursor:not-allowed;
+        }
+        .slot-active{
+            box-shadow:0 0 0 3px #165DFF;
+            transform:scale(1.05);
+        }
+        /* 路线绘制画布 */
+        .route-canvas{
+            position:absolute;
+            top:0;
+            left:0;
+            width:100%;
+            height:100%;
+            z-index:3;
+            pointer-events:none;
+        }
+
+        /* 控制输入按钮区 */
+        .control-box{
+            max-width:680px;
+            margin:0 auto;
+        }
+        .input-item{
+            width:100%;
+            padding:12px 15px;
+            border:1px solid #b3d4ff;
+            border-radius:8px;
+            background:#f8fbff;
+            color:#165DFF;
+            font-size:15px;
+            margin-bottom:12px;
+        }
+        .btn-item{
+            width:100%;
+            padding:13px;
+            border:none;
+            border-radius:8px;
+            font-size:16px;
+            font-weight:bold;
+            cursor:pointer;
+            margin-bottom:12px;
+            transition:0.2s;
+        }
+        .btn-park{
+            background:#165DFF;
+            color:#fff;
+        }
+        .btn-find{
+            background:#ff9500;
+            color:#fff;
+        }
+        .route-tip{
+            max-width:680px;
+            margin:0 auto;
+            padding:12px;
+            background:#e8f3ff;
+            border-radius:8px;
+            color:#165DFF;
+            font-size:14px;
+            display:none;
+        }
+
+        /* 异常预警样式 */
+        .warn-list{margin-top:20px;}
+        .warn-item{
+            padding:10px;border-left:4px solid #165DFF;margin:8px 0;
+            background:#f0f7ff;border-radius:4px;
+        }
+        p{color:#4e5969;font-size:13px;margin:8px 0;}
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>智泊导行停车管理系统</h1>
+
+        <!-- 滚动栏：多条示例车牌+停车时长 -->
+        <div class="scroll-bar">
+            <div class="scroll-content" id="carScrollList"></div>
+        </div>
+        <div class="warn-scroll-bar">
+            <div class="warn-scroll-content" id="warnScrollList"></div>
+        </div>
+
+        <!-- 首页菜单 -->
+        <div class="home-menu" id="homePage">
+            <button class="menu-btn choose-spot" onclick="switchPage('spotPage')">🅿️ 车位选择停车</button>
+            <button class="menu-btn find-car" onclick="switchPage('findPage')">🔍 一键寻车导航</button>
+            <button class="menu-btn warn-info" onclick="switchPage('warnPage')">⚠️ 异常预警查看</button>
+        </div>
+
+        <!-- 停车页面 -->
+        <div class="page" id="spotPage">
+            <button class="back-btn" onclick="backHome()">返回首页</button>
+            <h3>入口至车位停车导航</h3>
+            <div class="garage-view">
+                <div class="gate in-gate">入口</div>
+                <div class="gate out-gate">出口</div>
+                <div class="main-road road-vertical"></div>
+                <canvas class="route-canvas" id="parkRouteCanvas"></canvas>
+                <!-- 左侧车位 -->
+                <div class="park-group park-left" id="parkLeft"></div>
+                <!-- 右侧车位 -->
+                <div class="park-group park-right" id="parkRight"></div>
+            </div>
+            <div class="control-box">
+                <input class="input-item" id="selectSlotInfo" readonly placeholder="点击道路两侧空闲车位选择停放位置">
+                <input class="input-item" id="parkPlateInput" placeholder="输入车牌号完成停车登记">
+                <button class="btn-item btn-park" id="startParkRoute">生成停车导航路线</button>
+            </div>
+            <div class="route-tip" id="parkTipText"></div>
+        </div>
+
+        <!-- 寻车页面 -->
+        <div class="page" id="findPage">
+            <button class="back-btn" onclick="backHome()">返回首页</button>
+            <h3>车位至出口寻车导航</h3>
+            <div class="garage-view">
+                <div class="gate in-gate">入口</div>
+                <div class="gate out-gate">出口</div>
+                <div class="main-road road-vertical"></div>
+                <canvas class="route-canvas" id="findRouteCanvas"></canvas>
+                <div class="park-group park-left" id="findLeft"></div>
+                <div class="park-group park-right" id="findRight"></div>
+            </div>
+            <div class="control-box">
+                <input class="input-item" id="findPlateInput" placeholder="输入车牌号查询车辆并规划驶出路线">
+                <button class="btn-item btn-find" id="startFindRoute">生成寻车驶出路线</button>
+            </div>
+            <div class="route-tip" id="findTipText"></div>
+        </div>
+
+        <!-- 异常预警页面 -->
+        <div class="page" id="warnPage">
+            <button class="back-btn" onclick="backHome()">返回首页</button>
+            <h3>车库异常实时预警</h3>
+            <div class="warn-list" id="warnList"></div>
+        </div>
+    </div>
+
+    <script>
+        // 扩充车位，道路两侧均匀分布，样式示例更丰富
+        const parkList = [
+            // 左侧车位
+            {id:"L1",side:"left",cx:120,cy:55,status:"used",carNum:"晋A88666",inTime:"2026-05-24T08:20:00"},
+            {id:"L2",side:"left",cx:120,cy:113,status:"vacant",carNum:"",inTime:""},
+            {id:"L3",side:"left",cx:120,cy:171,status:"used",carNum:"晋B55667",inTime:"2026-05-24T09:00:00"},
+            {id:"L4",side:"left",cx:120,cy:229,status:"vacant",carNum:"",inTime:""},
+            {id:"L5",side:"left",cx:120,cy:287,status:"used",carNum:"晋D33445",inTime:"2026-05-24T09:40:00"},
+            {id:"L6",side:"left",cx:120,cy:345,status:"vacant",carNum:"",inTime:""},
+
+            // 右侧车位
+            {id:"R1",side:"right",cx:560,cy:55,status:"used",carNum:"晋B12345",inTime:"2026-05-24T09:10:00"},
+            {id:"R2",side:"right",cx:560,cy:113,status:"vacant",carNum:"",inTime:""},
+            {id:"R3",side:"right",cx:560,cy:171,status:"used",carNum:"晋C99887",inTime:"2026-05-24T08:50:00"},
+            {id:"R4",side:"right",cx:560,cy:229,status:"vacant",carNum:"",inTime:""},
+            {id:"R5",side:"right",cx:560,cy:287,status:"used",carNum:"晋E22118",inTime:"2026-05-24T10:15:00"},
+            {id:"R6",side:"right",cx:560,cy:345,status:"vacant",carNum:"",inTime:""}
+        ];
+
+        // 核心道路坐标
+        const gateIn = {x:340,y:25};
+        const roadCenter = {x:340,y:210};
+        const gateOut = {x:340,y:395};
+
+        // 预警示例数据
+        const warningData = [
+            {type:"主干道拥堵",desc:"中央通道车辆排队滞留，通行效率下降",level:"紧急"},
+            {type:"车位异常震动",desc:"检测到车位撞击震动，疑似车辆剐蹭事故",level:"提醒"},
+            {type:"车辆超时停放",desc:"多台车辆停放时间超出车库规定时限",level:"警告"}
+        ];
+
+        let choosePark = null;
+        const carScrollDom = document.getElementById("carScrollList");
+        const warnScrollDom = document.getElementById("warnScrollList");
+
+        // 页面切换
+        function switchPage(pageId){
+            document.querySelectorAll(".page").forEach(page=>page.classList.remove("active-page"));
+            document.getElementById(pageId).classList.add("active-page");
+            if(pageId === "spotPage") initParkView();
+            if(pageId === "findPage") initFindView();
+        }
+        function backHome(){
+            document.querySelectorAll(".page").forEach(page=>page.classList.remove("active-page"));
+        }
+
+        // 初始化画布尺寸
+        window.onload = function(){
+            refreshCarInfoScroll();
+            refreshWarningScroll();
+            resizeCanvas();
+            window.addEventListener('resize',resizeCanvas);
+        }
+        function resizeCanvas(){
+            const parkCanvas = document.getElementById("parkRouteCanvas");
+            const findCanvas = document.getElementById("findRouteCanvas");
+            parkCanvas.width = parkCanvas.offsetWidth;
+            parkCanvas.height = parkCanvas.offsetHeight;
+            findCanvas.width = findCanvas.offsetWidth;
+            findCanvas.height = findCanvas.offsetHeight;
+        }
+
+        // 计算停放时长
+        function getParkDuration(inTimeStr){
+            if(!inTimeStr) return "";
+            const now = new Date();
+            const inTime = new Date(inTimeStr);
+            let diffMin = Math.floor((now - inTime) / (1000 * 60));
+            if(diffMin < 60){
+                return `${diffMin}分钟`;
+            }else{
+                let hour = Math.floor(diffMin / 60);
+                let min = diffMin % 60;
+                return `${hour}小时${min}分钟`;
+            }
+        }
+
+        // 刷新车位车牌时长滚动栏
+        function refreshCarInfoScroll(){
+            let html = "";
+            parkList.forEach(park=>{
+                if(park.status === "used"){
+                    let duration = getParkDuration(park.inTime);
+                    html += `<span>车位${park.id}｜车牌${park.carNum}｜已停放${duration}</span>`;
+                }
+            });
+            if(html === "") html = "<span>当前车库暂无停放车辆</span>";
+            carScrollDom.innerHTML = html;
+        }
+
+        // 刷新预警滚动栏
+        function refreshWarningScroll(){
+            let html = "";
+            warningData.forEach(warn=>{
+                html += `<span>【${warn.level}】${warn.type}：${warn.desc}</span>`;
+            });
+            warnScrollDom.innerHTML = html;
+        }
+
+        // 清空路线画布
+        function clearRoute(canvas){
+            const ctx = canvas.getContext("2d");
+            ctx.clearRect(0,0,canvas.width,canvas.height);
+        }
+
+        // 绘制带箭头顺滑路线
+        function drawArrowRoute(canvas, pointArr, color){
+            const ctx = canvas.getContext("2d");
+            ctx.beginPath();
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 6;
+            ctx.lineJoin = "round";
+            ctx.lineCap = "round";
+            ctx.moveTo(pointArr[0].x, pointArr[0].y);
+            pointArr.forEach(p=>ctx.lineTo(p.x,p.y));
+            ctx.stroke();
+
+            // 绘制终点箭头
+            let last = pointArr.at(-1);
+            let pre = pointArr.at(-2);
+            let dx = last.x - pre.x;
+            let dy = last.y - pre.y;
+            let dist = Math.hypot(dx,dy);
+            if(dist === 0) return;
+
+            let ax = last.x - dx/dist*16;
+            let ay = last.y - dy/dist*16;
+            let bx = last.x - dx/dist*12 + dy/dist*7;
+            let by = last.y - dy/dist*12 - dx/dist*7;
+            let cx = last.x - dx/dist*12 - dy/dist*7;
+            let cy = last.y - dy/dist*12 + dx/dist*7;
+
+            ctx.beginPath();
+            ctx.fillStyle = color;
+            ctx.moveTo(ax,ay);
+            ctx.lineTo(bx,by);
+            ctx.lineTo(cx,cy);
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        // 停车页面初始化
+        function initParkView(){
+            const leftBox = document.getElementById("parkLeft");
+            const rightBox = document.getElementById("parkRight");
+            const infoInput = document.getElementById("selectSlotInfo");
+            const tipText = document.getElementById("parkTipText");
+            const canvas = document.getElementById("parkRouteCanvas");
+            const plateInput = document.getElementById("parkPlateInput");
+
+            leftBox.innerHTML = rightBox.innerHTML = "";
+            clearRoute(canvas);
+            tipText.style.display = "none";
+            choosePark = null;
+            infoInput.value = plateInput.value = "";
+
+            // 渲染两侧车位
+            parkList.forEach(park=>{
+                let slot = document.createElement("div");
+                slot.className = park.status === "vacant" ? "park-slot vacant" : "park-slot used";
+                slot.innerText = park.id;
+                slot.dataset.id = park.id;
+
+                slot.onclick = function(){
+                    if(park.status === "used"){
+                        alert("该车位已有车辆占用，无法选择");
+                        return;
+                    }
+                    document.querySelectorAll("#spotPage .park-slot").forEach(el=>el.classList.remove("slot-active"));
+                    this.classList.add("slot-active");
+                    choosePark = park;
+                    infoInput.value = "已选中车位：" + park.id;
+                    clearRoute(canvas);
+                }
+
+                if(park.side === "left") leftBox.appendChild(slot);
+                else rightBox.appendChild(slot);
+            });
+
+            // 生成入口到车位导航路线
+            document.getElementById("startParkRoute").onclick = function(){
+                if(!choosePark){
+                    alert("请先点击选择道路两侧空闲车位");
+                    return;
+                }
+                let plate = plateInput.value.trim();
+                if(!plate){
+                    alert("请输入车牌号完成登记");
+                    return;
+                }
+                clearRoute(canvas);
+                // 优化行车路径，路线更贴合真实入库行驶
+                let path = [
+                    gateIn,
+                    roadCenter,
+                    {x:choosePark.cx, y:roadCenter.y},
+                    {x:choosePark.cx, y:choosePark.cy}
+                ];
+                drawArrowRoute(canvas, path, "#165DFF");
+                tipText.style.display = "block";
+                tipText.innerText = `导航路线：从入口驶入主通道，沿路线行驶即可抵达${choosePark.id}车位停车`;
+
+                setTimeout(()=>{
+                    choosePark.status = "used";
+                    choosePark.carNum = plate;
+                    choosePark.inTime = new Date().toISOString();
+                    refreshCarInfoScroll();
+                    initParkView();
+                },1000);
+            };
+        }
+
+        // 寻车页面初始化
+        function initFindView(){
+            const leftBox = document.getElementById("findLeft");
+            const rightBox = document.getElementById("findRight");
+            const tipText = document.getElementById("findTipText");
+            const canvas = document.getElementById("findRouteCanvas");
+            const plateInput = document.getElementById("findPlateInput");
+
+            leftBox.innerHTML = rightBox.innerHTML = "";
+            clearRoute(canvas);
+            tipText.style.display = "none";
+            plateInput.value = "";
+
+            parkList.forEach(park=>{
+                let slot = document.createElement("div");
+                slot.className = park.status === "vacant" ? "park-slot vacant" : "park-slot used";
+                slot.innerText = park.id;
+                if(park.side === "left") leftBox.appendChild(slot);
+                else rightBox.appendChild(slot);
+            });
+
+            // 生成车位到出口驶出路线
+            document.getElementById("startFindRoute").onclick = function(){
+                let plate = plateInput.value.trim();
+                if(!plate){
+                    alert("请输入查询车牌号");
+                    return;
+                }
+                let car = parkList.find(item=>item.carNum === plate);
+                if(!car){
+                    alert("未查询到该车辆信息");
+                    return;
+                }
+                clearRoute(canvas);
+                let backPath = [
+                    {x:car.cx, y:car.cy},
+                    {x:car.cx, y:roadCenter.y},
+                    roadCenter,
+                    gateOut
+                ];
+                drawArrowRoute(canvas, backPath, "#ff9500");
+                tipText.style.display = "block";
+                tipText.innerText = `驶出路线：从${car.id}车位驶出，沿主通道直行，即可到达车库出口`;
+            };
+        }
+
+        // 加载异常预警内容
+        function showWarningInfo(){
+            let html = "";
+            warningData.forEach(item=>{
+                html += `
+                <div class="warn-item">
+                    <p><strong>异常类型：</strong>${item.type}</p>
+                    <p><strong>异常详情：</strong>${item.desc}</p>
+                    <p><strong>预警等级：</strong>${item.level}</p>
+                </div>
+                `;
+            });
+            document.getElementById("warnList").innerHTML = html;
+        }
+
+        // 定时刷新停车时长
+        setInterval(refreshCarInfoScroll,60000);
+    </script>
+</body>
+</html>
